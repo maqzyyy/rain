@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>RainMessenger</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #000; height: 100vh; overflow: hidden; color: white; font-family: sans-serif; }
+
+        /* Фон с дождем */
+        #rainCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; }
+
+        /* Экран входа */
+        #login-screen {
+            position: fixed; width: 100%; height: 100%; background: rgba(0,0,0,0.8);
+            display: flex; justify-content: center; align-items: center; z-index: 100;
+        }
+        .login-card { background: #111; padding: 40px; border-radius: 20px; border: 1px solid #333; text-align: center; }
+        input { padding: 12px; border-radius: 8px; border: 1px solid #444; background: #222; color: white; margin-bottom: 10px; width: 100%; }
+        button { padding: 12px 25px; border-radius: 8px; border: none; background: #fff; color: #000; cursor: pointer; font-weight: bold; width: 100%; }
+
+        /* Чат */
+        #chat-app { display: none; width: 100%; height: 100vh; flex-direction: column; max-width: 800px; margin: 0 auto; background: rgba(10,10,10,0.7); backdrop-filter: blur(10px); }
+        #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .msg-box { background: rgba(255,255,255,0.1); padding: 10px 15px; border-radius: 15px; width: fit-content; max-width: 80%; }
+        .msg-user { font-size: 0.8em; color: #888; margin-bottom: 3px; display: block; }
+        .input-bar { padding: 20px; display: flex; gap: 10px; border-top: 1px solid #222; }
+    </style>
+</head>
+<body>
+    <canvas id="rainCanvas"></canvas>
+    <audio id="dropSound" src="https://www.soundjay.com/buttons/sounds/button-20.mp3"></audio>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <h1 style="margin-bottom: 20px;">RainMessenger</h1>
+            <input type="text" id="username" placeholder="Твой никнейм...">
+            <button onclick="startChat()">Войти в дождь</button>
+        </div>
+    </div>
+
+    <div id="chat-app">
+        <div id="messages"></div>
+        <div class="input-bar">
+            <input type="text" id="msgInput" placeholder="Напиши что-нибудь...">
+            <button id="sendBtn" style="width: auto;">Отправить</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('rainCanvas');
+        const ctx = canvas.getContext('2d');
+        const socket = io();
+        let myName = "";
+
+        // Рисуем дождь
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+        const drops = Array.from({length: 150}, () => ({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, v: Math.random()*12+5 }));
+        function draw() {
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+            ctx.strokeStyle = "rgba(255,255,255,0.3)"; ctx.lineWidth = 1;
+            drops.forEach(d => {
+                ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(d.x, d.y+15); ctx.stroke();
+                d.y += d.v; if(d.y > canvas.height) d.y = -20;
+            });
+            requestAnimationFrame(draw);
+        }
+        draw();
+
+        function startChat() {
+            myName = $('#username').val();
+            if(myName) {
+                $('#login-screen').fadeOut();
+                $('#chat-app').css('display', 'flex');
+                document.getElementById('dropSound').play().then(() => document.getElementById('dropSound').pause());
+            }
+        }
+
+        $('#sendBtn').click(() => {
+            const text = $('#msgInput').val();
+            if(text) {
+                socket.send({ user: myName, msg: text });
+                $('#msgInput').val('');
+            }
+        });
+
+        socket.on('message', (data) => {
+            $('#messages').append(`<div class="msg-box"><span class="msg-user">${data.user}</span>${data.msg}</div>`);
+            $('#messages').scrollTop($('#messages')[0].scrollHeight);
+            document.getElementById('dropSound').currentTime = 0;
+            document.getElementById('dropSound').play();
+        });
+    </script>
+</body>
+</html>
